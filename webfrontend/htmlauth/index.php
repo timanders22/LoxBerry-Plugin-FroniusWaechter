@@ -12,6 +12,9 @@
  *
  * (c) Fronius-Waechter Plugin Authors - MIT-Lizenz
  */
+require_once __DIR__ . '/eingaben.php';
+eingaben_pruefen(array('tts_ziel_art' => 1, 'tts_ziel_ein' => 1, 'tts_ziel_laut' => 1, 'tts_ziel_loeschen' => 1,
+    'tts_ziel_sprache' => 1, 'tts_ziel_wo' => 1));
 error_reporting(E_ALL & ~E_DEPRECATED & ~E_NOTICE);
 /* 0.9.7 (fremder Pruefer F6; Hausform Alexa-NG, Abfahrts-Assistent, Marstek Venus E, Pumpenwacht): keine Meldung in die
    Seite. Eine Warnung vor header() schickt die Kopfzeilen vorzeitig - die Umleitung nach einem POST (303) und die
@@ -59,7 +62,7 @@ if ($frw_lb !== '' && is_file($frw_lb . '/libs/phplib/loxberry_system.php')) {
 $frw_p = frw_paths();
 
 /* ---------- Reiter: Positivliste, Leiste und Bereiche (ausgeschrieben) ---- */
-$frw_reiter = array('tab-settings', 'tab-mqtt', 'tab-loxone', 'tab-test', 'tab-log');
+$frw_reiter = array('tab-settings', 'tab-schaubild', 'tab-mqtt', 'tab-loxone', 'tab-test', 'tab-log');
 $frw_tab = 'tab-settings';
 if (isset($_POST['activetab']) && is_string($_POST['activetab']) && in_array($_POST['activetab'], $frw_reiter, true)) {
     $frw_tab = $_POST['activetab'];
@@ -74,6 +77,9 @@ $frw_fehler = array();
 $frw_messung = null;
 $frw_eingaben = null;     // X-2 (0.9.7)
 $frw_post = isset($_SERVER['REQUEST_METHOD']) && $_SERVER['REQUEST_METHOD'] === 'POST';
+$frw_bild = require __DIR__ . '/schaubild_linie.php';
+$frw_bild_felder = frw_fmt() . '<input data-role="none" type="hidden" name="activetab" value="tab-schaubild">';
+if (!$frw_post) { schaubild_abruf($frw_bild, $frw_bild_felder); }
 
 if (!$frw_post) {
     $frw_einmal = frw_einmal_lesen();
@@ -127,7 +133,7 @@ function frw_x2_felder($formular)
         return frw_ansage_x2_felder();     // 0.9.7 (E1)
     }
     if ($formular === 'einstellungen') {
-        return array_values(array_diff(array_keys(frw_vorgaben()), array('aktionstoken', 'mqtt_ein', 'mqtt_praefix', 'ansage_stoerung', 'ansage_zellen', 'tts', 'ansage_regeln', 'ansage_token_herkunft')));
+        return array_values(array_diff(array_keys(frw_vorgaben()), array('aktionstoken', 'mqtt_ein', 'mqtt_praefix', 'ansage_stoerung', 'ansage_zellen', 'tts', 'ansage_regeln', 'ansage_token_herkunft', 'schaubild')));
     }
     return array();
 }
@@ -453,7 +459,7 @@ if ($frw_post && sicherung_lade_eingang($_POST) !== '') {
         $frw_fehler[] = sicherung_t('K_LADE_HAKEN_FEHLT', $frw_ladeb);
     } else {
         $frw_laded = frw_lade_roh();
-        $frw_lv = frw_config(false);
+        $frw_lv = frw_lade_verwendet();
         $frw_un = array();
         if (is_array($frw_laded) && is_array($frw_lv)) {
             list($frw_lneu, $frw_un) = sicherung_lade_uebernehmen_stand($frw_laded, $frw_lv, sicherung_lade_beanstandungen($frw_ladeb, $frw_laded, $frw_lv));
@@ -468,6 +474,12 @@ if ($frw_post && sicherung_lade_eingang($_POST) !== '') {
             $frw_meldung = sprintf(sicherung_t('K_LADE_UEBERNOMMEN', $frw_ladeb), implode(', ', $frw_un));
         }
     }
+}
+
+if ($frw_post && isset($_POST['action']) && $_POST['action'] === 'schaubild') {
+    list($frw_bild_ok, $frw_bild_satz) = schaubild_absenden($frw_bild, $_POST);
+    if ($frw_bild_ok) { $frw_meldung = $frw_bild_satz; } else { $frw_fehler[] = $frw_bild_satz; }
+    $frw_tab = 'tab-schaubild';
 }
 
 /* ---------------- Umleitung nach jedem POST ---------------- */
@@ -530,6 +542,14 @@ if ($frw_rahmen) {
 .sm-pre { background: #f4f4f4; border: 1px solid #ccc; padding: 10px; font-size: 0.85em;
     overflow: auto; margin: 8px 0; }
 .sm-knopfreihe { display: flex; flex-wrap: wrap; gap: 10px; margin: 10px 0 4px; align-items: stretch; }
+.sm-knopfreihe form { margin: 0; display: flex; flex-wrap: wrap; gap: 10px; max-width: 100%; }
+.sm-knopfreihe form > label, .sm-knopfreihe form > input { align-self: center; }
+@media (max-width: 640px) {
+    .sm-wrap .sm-knopfreihe .sm-btn, .sm-wrap a.sm-btn, .sm-wrap button.sm-btn { min-width: 0; max-width: 100%; box-sizing: border-box; white-space: normal; flex-shrink: 1; }
+    .sm-wrap select[data-role], .sm-wrap textarea[data-role], .sm-wrap input[data-role] { max-width: 100%; box-sizing: border-box; }
+    .sm-wrap label { white-space: normal; }
+    .sm-wrap code, .sm-wrap .sm-mono { overflow-wrap: anywhere; }
+}
 /* LoxBerry bringt jQuery Mobile mit. Das formatiert JEDES <button> mit eigenem
    Hintergrund UND eigenen Hover-Regeln. Ohne !important steht weisse Schrift
    auf hellgrauem Grund - und beim Ueberfahren weiss auf weiss. Die
@@ -649,6 +669,8 @@ if (!$frw_dms) {
 <div class="sm-tabs">
 	<a class="sm-tab<?= $frw_tab === 'tab-settings' ? ' sm-active' : '' ?>" data-ziel="tab-settings"
 	   href="index.php?form=settings"><?= frw_e(frw_t('REITER.EINSTELLUNGEN')) ?></a>
+	<a class="sm-tab<?= $frw_tab === 'tab-schaubild' ? ' sm-active' : '' ?>" data-ziel="tab-schaubild"
+	   href="index.php?form=schaubild"><?= frw_e(frw_t('SCHAUBILD.REITER')) ?></a>
 	<a class="sm-tab<?= $frw_tab === 'tab-mqtt' ? ' sm-active' : '' ?>" data-ziel="tab-mqtt"
 	   href="index.php?form=mqtt">MQTT</a>
 	<a class="sm-tab<?= $frw_tab === 'tab-loxone' ? ' sm-active' : '' ?>" data-ziel="tab-loxone"
@@ -813,6 +835,12 @@ if (!$frw_dms) {
 		<button data-role="none" class="sm-btn sm-b-aktion" type="submit" name="frw_zurueck" value="1"><?= frw_e(frw_t('SICH.K_ZURUECK')) ?></button>
 	</form>
 </div>
+</div>
+
+<!-- ================= Schaubild ================= -->
+<div class="sm-seite<?= $frw_tab === 'tab-schaubild' ? ' sm-active' : '' ?>" id="tab-schaubild">
+<h2><?= frw_e(frw_t('SCHAUBILD.REITER')) ?></h2>
+<?= schaubild_reiter_html($frw_bild, $frw_bild_felder) ?>
 </div>
 
 <!-- ================= MQTT ================= -->
@@ -999,6 +1027,8 @@ if ($frw_tab === 'tab-test') {
 } else {
     $frw_zeilen[] = array(frw_t('TEST.F_ENDPUNKT'), array('hinweis', frw_t('TEST.EP_NUR_OFFEN')));
 }
+list($frw_sb_ok, $frw_sb_satz) = schaubild_pruefzeile($frw_bild);
+$frw_zeilen[] = array(frw_t('SCHAUBILD.PRUEFUNG'), array($frw_sb_ok ? 'ok' : 'fehl', $frw_sb_satz));
 ?>
 <table class="sm-tbl">
 <tr><th><?= frw_e(frw_t('TEST.T_FRAGE')) ?></th><th><?= frw_e(frw_t('TEST.T_ERGEBNIS')) ?></th></tr>
@@ -1127,6 +1157,7 @@ foreach ($frw_zeilen as $frw_z) {
 	zeige(<?= json_encode($frw_tab) ?>);
 })();
 </script>
+<script src="beschriftung.js?v=<?= (int) @filemtime(__DIR__ . '/beschriftung.js') ?>" defer></script>
 <?php
 if ($frw_rahmen) {
     LBWeb::lbfooter();

@@ -1,6 +1,14 @@
 # Fronius-Wächter
 
-Version 0.9.12 · LoxBerry ab 3.0 · PHP 7.4 bis 8.5 · noch auf keinem LoxBerry installiert
+Version 0.9.13 · LoxBerry ab 3.0 · PHP 7.4 bis 8.5 · noch auf keinem LoxBerry installiert
+
+## Neu in 0.9.13
+
+- **Neuer Reiter „Schaubild“:** Er zeigt jeden Wechselrichter mit Status und Ertrag, den Ladestand der Speicher und je Modul, wie weit Ladestand und Zellspannung auseinanderliegen. Beide Warnschwellen lassen sich als Linie ziehen, das Bild zählt die Treffer sofort neu; gespeichert wird erst mit „Übernehmen“. Geschaltet wird hier nichts, denn das Plugin liest nur.
+- **Berichtigt – ungültige Angaben zur Sprachausgabe:** Steht in der Konfigurationsdatei ein ungültiger Wert (etwa der Port 0 nach einer Bearbeitung von Hand), gilt die Ansage als ausgeschaltet. Bisher arbeitete das Plugin mit dem ungültigen Wert weiter. Der gelbe Kasten über den Reitern nennt das Feld und den Stand, der wirklich gilt.
+- Beschriftungen sind mit ihrem Eingabefeld verbunden: Ein Klick auf den Text setzt den Cursor in das Feld, und ein Vorleseprogramm nennt es.
+- Kommt ein Eingabewert als Liste statt als Text, antwortet das Plugin mit „400“ und einer Erklärung statt mit einer PHP-Meldung.
+- Reiter *Test*: Ist ein Eintrag der Sprachausgabe ungültig, nennt die Prüfzeile ihn samt Grund. Bisher stand dort nur, dass die Ansage aus ist.
 
 ## Neu in 0.9.12
 

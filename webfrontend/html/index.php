@@ -17,6 +17,8 @@
  *
  * (c) Fronius-Waechter Plugin Authors - MIT-Lizenz
  */
+require_once __DIR__ . '/eingaben.php';
+eingaben_pruefen();
 ini_set('display_errors', '0');
 header('Content-Type: text/plain; charset=utf-8');
 header('Cache-Control: no-store');
@@ -28,6 +30,7 @@ if (!is_file(__DIR__ . '/frw_lib.php')) {
     exit;
 }
 require_once __DIR__ . '/frw_lib.php';
+schaubild_band_http('aktion', array(), array('status', 'json'));
 
 /** Ein GET-Feld als Zeichenkette; ein Feld (name[]=) ergibt ''. */
 function frw_ep_feld($name)
@@ -45,7 +48,7 @@ function frw_ep_ende($code, $zeile)
 $frw_ep_c = frw_config(false);
 $frw_ep_soll = ($frw_ep_c !== null && is_string($frw_ep_c['aktionstoken'])) ? $frw_ep_c['aktionstoken'] : '';
 $frw_ep_ist = frw_ep_feld('token');
-$frw_ep_token_ok = $frw_ep_soll !== '' && $frw_ep_ist !== '' && hash_equals($frw_ep_soll, $frw_ep_ist);
+$frw_ep_token_ok = $frw_ep_soll !== '' && $frw_ep_ist !== '' && schaubild_band_frei(hash_equals($frw_ep_soll, $frw_ep_ist));
 
 if (frw_ep_feld('selftest') === '1') {
     if ($frw_ep_soll === '') {

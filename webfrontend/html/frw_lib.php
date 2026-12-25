@@ -32,6 +32,7 @@ require_once __DIR__ . '/haus_bereiche.php';     // gemeinsame Bereiche unter ha
  * Anlaesse ab Werk aus; Nachtruhe, Sperre und der Schalter "Ansagen aus" (haus/ansage/ruhe) stehen im Modul. */
 require_once __DIR__ . '/sprachausgabe.php';
 require_once __DIR__ . '/meldung.php';     // Statusmeldungen an SignalBot (seit 0.9.10)
+require_once __DIR__ . '/schaubild.php';
 
 /* ------------------------------------------------------------------
  * Grenzen - jede steht genau hier (Regeln/04).
@@ -160,6 +161,7 @@ function frw_vorgaben()
         'ansage_token_herkunft' => array(),               // Vermerk des Moduls, nie aus einer Sicherung
         'json_ein'         => 0,   // 0.9.7 (E3): kompakte Abfrage aktion=json
         'stand_retten'     => 0,   // 0.9.7 (F11): Stand ueber ein Update behalten
+        'schaubild'        => schaubild_vorgaben(),
     );
 }
 
@@ -504,11 +506,19 @@ function frw_lade_b($maskiert = true)
     return $b;
 }
 
+/** Der verwendete Stand mit dem Sprachblock, wie er im Betrieb gilt (ein ungueltiger als 'aus'). */
+function frw_lade_verwendet($cfg = null)
+{
+    if (!is_array($cfg)) { $cfg = frw_config(false); }
+    if (is_array($cfg) && array_key_exists('tts', $cfg)) { $cfg['tts'] = frw_tts($cfg); }
+    return $cfg;
+}
+
 /** Die Lade-Beanstandungen: rohe Dateiwerte gegen den verwendeten Stand ($cfg, sonst frw_config(false)). */
 function frw_lade_beanstandungen($cfg = null, $maskiert = true)
 {
     $d = frw_lade_roh();
-    $v = is_array($cfg) ? $cfg : frw_config(false);
+    $v = frw_lade_verwendet($cfg);
     if (!is_array($d) || !is_array($v)) {
         return array();
     }
@@ -519,7 +529,7 @@ function frw_lade_beanstandungen($cfg = null, $maskiert = true)
 function frw_lade_behalten(array $c)
 {
     $d = frw_lade_roh();
-    $v = frw_config(false);
+    $v = frw_lade_verwendet();
     if (!is_array($d) || !is_array($v)) {
         return $c;
     }
@@ -696,6 +706,10 @@ function frw_wert_pruefen($k, $w)
         $f = meld_block_pruefen($w, frw_meld_anlaesse());
         return !$f ? array(true, $w, '') : array(false, null, meld_beanstandung_text($f[0], frw_meld_k()));
     }
+    if ($k === 'schaubild') {
+        $f = schaubild_block_pruefen($w);
+        return !$f ? array(true, $w, '') : array(false, null, implode(' ', array_map(function ($x) { return schaubild_t($x, array('t' => 'frw_t')); }, $f)));
+    }
     if ($k === 'ansage_regeln') {
         $g = '';
         $r = ansage_regeln_wert($w, $g);
@@ -855,6 +869,8 @@ function frw_sicherung_beschreibung()
         $schluessel[$k]['fehlt'] = 'behalten';
     }
     $schluessel['meldung'] = meld_sicherung_knoten(frw_meld_anlaesse(), frw_meld_k());     // 0.9.10
+    $schluessel['schaubild'] = schaubild_sicherung_knoten(array('t' => 'frw_t'));
+    $schluessel['schaubild']['fehlt'] = 'behalten';
     return array(
         'kennzeichen' => 'LoxBerry-Plugin-FroniusWaechter',
         'kennzeichen_frueher_muster' => '/^froniuswaechter [0-9]+(\.[0-9]+)+\z/',
@@ -2197,8 +2213,8 @@ function frw_tts($c = null)
     if ($c === null) {
         $c = frw_config(false);
     }
-    list($t) = ansage_vervollstaendigen((is_array($c) && isset($c['tts']) && is_array($c['tts'])) ? $c['tts'] : array(), 'aus');
-    return $t;
+    list($t) = ansage_unbekannte_verwerfen((is_array($c) && isset($c['tts']) && is_array($c['tts'])) ? $c['tts'] : array());
+    return ansage_block_oder_aus($t, frw_ansage_modi());
 }
 
 function frw_ansage_an($c = null)
