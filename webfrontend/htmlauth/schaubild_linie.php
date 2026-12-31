@@ -39,6 +39,7 @@ function frw_schaubild()
     $karten = array();
     $ringe = array();
     $baender = array();
+    $ohne_module = false;
     foreach (isset($st['dm']) && is_array($st['dm']) ? $st['dm'] : array() as $n => $dm) {
         if (!isset($liste[$n]) || !is_array($dm)) { continue; }
         $ok = !empty($dm['ok']);
@@ -47,6 +48,7 @@ function frw_schaubild()
             if (isset($w['status'])) { $werte[] = array(frw_t('BILD.STATUS'), frw_text_oder_code(frw_status_schluessel($w['status']), $w['status'])); }
             if (isset($w['fehler']) && !frw_fehler_regulaer($w['fehler'])) { $werte[] = array(frw_t('BILD.FEHLER'), frw_text_oder_code(frw_fehler_schluessel($w['fehler']), $w['fehler']) . ' (' . (int) $w['fehler'] . ')'); }
             foreach (array('e_tag' => 'BILD.HEUTE', 'e_jahr' => 'BILD.JAHR') as $k => $t) { if (isset($w[$k])) { $werte[] = array(frw_t($t), schaubild_mit($w[$k] / 1000, array('einheit' => 'kWh', 'stellen' => $k === 'e_tag' ? 1 : 0), $L)); } }
+            if (!isset($w['e_tag']) && !isset($w['e_jahr']) && isset($w['e_gesamt'])) { $werte[] = array(frw_t('BILD.GESAMT'), schaubild_mit($w['e_gesamt'] / 1000, array('einheit' => 'kWh', 'stellen' => 0), $L)); }     // GEN24
             $gestoert = !empty($w['stoerung']);
             $karten[] = array('name' => sprintf(frw_t('BILD.WR'), $n, $id), 'text' => frw_t(!$ok ? 'BILD.STILL' : ($gestoert ? 'BILD.STOERUNG' : 'BILD.IN_ORDNUNG')), 'lage' => !$ok ? 'weg' : ($gestoert ? 'fehler' : (isset($w['status']) && $w['status'] === 7 ? 'an' : 'aus')), 'werte' => $werte);
         }
@@ -56,13 +58,14 @@ function frw_schaubild()
             $ringe[] = array('name' => $name, 'wert' => isset($s['soc']) ? $s['soc'] : null, 'einheit' => '%', 'min' => 0, 'max' => 100, 'art' => $ok ? 'gut' : 'grau', 'unter' => isset($s['anzahl']) ? sprintf(frw_t('BILD.MODULE'), $s['anzahl']) : '',
                 'marken' => isset($s['soc_min'], $s['soc_max']) ? array(array('name' => frw_t('BILD.TIEFSTES'), 'wert' => $s['soc_min']), array('name' => frw_t('BILD.HOECHSTES'), 'wert' => $s['soc_max'])) : array());
             $module = isset($s['module']) && is_array($s['module']) ? $s['module'] : array();
+            $ohne_module = $ohne_module || !$module;
             if ($module && count($baender) < 4) {
                 $baender[] = frw_schaubild_band('soc', $n . '_' . $id, $name, $module, (int) $c['schwelle_soc_streuung'], $L);
                 $baender[] = frw_schaubild_band('zellen', $n . '_' . $id, $name, $module, (int) $c['schwelle_zellen_mv'], $L);
             }
         }
     }
-    if (!$baender) { $baender[] = array('art' => 'balken', 'id' => 'module', 'titel' => frw_t('BILD.T_MODULE'), 'balken' => array(), 'leer' => frw_t('BILD.LEER_SPEICHER')); }
+    if (!$baender) { $baender[] = array('art' => 'balken', 'id' => 'module', 'titel' => frw_t('BILD.T_MODULE'), 'balken' => array(), 'leer' => frw_t($ohne_module ? 'BILD.LEER_MODULE' : 'BILD.LEER_SPEICHER')); }
     $teile = array(array('art' => 'karten', 'id' => 'wr', 'titel' => frw_t('BILD.T_WR'), 'karten' => $karten, 'leer' => frw_t('BILD.LEER')));
     if ($ringe) { $teile[] = array('art' => 'ring', 'id' => 'speicher', 'titel' => frw_t('BILD.T_RING'), 'ringe' => $ringe); }
     return array('stand' => $stand, 'alt_ab' => 3 * (int) $c['takt_s'], 'hinweis' => empty($c['dienst_ein']) ? frw_t('BILD.M_AUS') : '', 'teile' => array_merge($teile, $baender), 'regler' => array(

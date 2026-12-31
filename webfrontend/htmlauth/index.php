@@ -1050,10 +1050,11 @@ foreach ($frw_zeilen as $frw_z) {
     if (isset($frw_w['fehler'])) { echo frw_e(sprintf(frw_t('TEST.WR_FEHLER'), $frw_w['fehler'], frw_text_oder_code(frw_fehler_schluessel($frw_w['fehler']), $frw_w['fehler']))) . '<br>'; }
     if (isset($frw_w['stoerung'])) { echo '<span class="' . ($frw_w['stoerung'] ? 'sm-aus' : 'sm-an') . '">' . frw_e(frw_t($frw_w['stoerung'] ? 'TEST.STOERUNG_JA' : 'TEST.STOERUNG_NEIN')) . '</span><br>'; }
     if (isset($frw_w['e_tag'], $frw_w['e_jahr'], $frw_w['e_gesamt'])) { echo frw_e(sprintf(frw_t('TEST.WR_ENERGIE'), $frw_w['e_tag'] / 1000, $frw_w['e_jahr'] / 1000, $frw_w['e_gesamt'] / 1000)); }
+    elseif (isset($frw_w['e_gesamt'])) { echo frw_e(sprintf(frw_t('TEST.WR_ENERGIE_GESAMT'), $frw_w['e_gesamt'] / 1000)); }
 ?></td></tr>
 <?php }
     foreach ((isset($frw_d['sp']) && is_array($frw_d['sp'])) ? $frw_d['sp'] : array() as $frw_sid => $frw_s) { ?>
-<tr><td><?= frw_e(sprintf(frw_t('TEST.SP'), $frw_sid)) ?></td><td><?= frw_e(sprintf(frw_t('TEST.SP_ZEILE'),
+<tr><td><?= frw_e(sprintf(frw_t('TEST.SP'), $frw_sid)) ?></td><td><?= frw_e(empty($frw_s['module']) ? sprintf(frw_t('TEST.SP_OHNE_MODULE'), isset($frw_s['soc']) ? $frw_s['soc'] : '-') : sprintf(frw_t('TEST.SP_ZEILE'),
     isset($frw_s['soc']) ? $frw_s['soc'] : '-', isset($frw_s['anzahl']) ? $frw_s['anzahl'] : 0,
     isset($frw_s['soc_min']) ? $frw_s['soc_min'] : '-', isset($frw_s['soc_max']) ? $frw_s['soc_max'] : '-',
     isset($frw_s['u_diff_mv']) ? $frw_s['u_diff_mv'] : '-', isset($frw_s['zyklen_min']) ? $frw_s['zyklen_min'] : '-',

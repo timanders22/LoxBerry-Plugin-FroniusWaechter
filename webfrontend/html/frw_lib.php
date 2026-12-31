@@ -1360,7 +1360,7 @@ function frw_speicher_aus($daten, array &$fehlt)
                 }
                 $v = frw_zahl($ctl[$q]);
                 if ($v !== null) {
-                    $x[$z] = $v;
+                    $x[$z] = is_float($v) ? round($v, 3) : $v;     // GEN24: 6.599999904632568 statt 6.6
                 }
             }
         }
@@ -1401,10 +1401,11 @@ function frw_speicher_aus($daten, array &$fehlt)
     return $s;
 }
 
-/** Abgeleitete Groessen - als abgeleitet gekennzeichnet (Feldtabelle). */
+/** Abgeleitete Groessen - als abgeleitet gekennzeichnet (Feldtabelle). Eine leere Modulliste ist keine Angabe
+ *  (GEN24 mit BYD Battery-Box, 31.12.2026): dann fehlt auch 'anzahl', statt 0 zu behaupten. */
 function frw_speicher_ableiten(array $module)
 {
-    $a = array('anzahl' => count($module));
+    $a = $module ? array('anzahl' => count($module)) : array();
     $soc = array();
     $umin = array();
     $umax = array();
@@ -2701,6 +2702,11 @@ function frw_json_kurz(array $stand, array $c, $jetzt = null)
                 }
             }
         }
+        foreach (array('wr', 'sp') as $f) {
+            if (isset($e[$f])) {
+                $e[$f] = (object) $e[$f];     // der Speicher eines GEN24 hat die Nummer 0: ohne das wuerde daraus eine Liste
+            }
+        }
         $aus['dm'][(string) $n] = $e;
     }
     $aus['ok'] = ($alle && $aus['dm']) ? 1 : 0;
@@ -3081,10 +3087,17 @@ function frw_probe_antworten()
             'GetInverterRealtimeData' => '{"Body":{"Data":{"DAY_ENERGY":{"Unit":"Wh","Values":{"2":0}},"PAC":{"Unit":"W","Values":{"2":0}},"TOTAL_ENERGY":{"Unit":"Wh","Values":{"2":20000000}},"YEAR_ENERGY":{"Unit":"Wh","Values":{"2":7000000}}}},' . $kopf . '}',
             'GetStorageRealtimeData' => '{"Body":{"Data":{}},"Head":{"RequestArguments":{},"Status":{"Code":255,"Reason":"GetStorageRealtimeData request is not supported by this device.","UserMessage":""},"Timestamp":"2026-01-01T12:00:00+01:00"}}',
         ),
+        /* Bauform gemessen am 31.12.2026 an einem GEN24 mit BYD Battery-Box Premium HV; Zahlen veraendert. */
+        'gen24' => array(
+            'GetActiveDeviceInfo' => '{"Body":{"Data":{"Inverter":{"1":{"DT":1,"Serial":"xxxxxxxx"}},"Meter":{"0":{"DT":-1,"Serial":"xxxxxxxx"}},"Ohmpilot":{},"Storage":{"0":{"DT":-1,"Serial":"xxxxxxxx"}}}},' . $kopf . '}',
+            'GetInverterInfo' => '{"Body":{"Data":{"1":{"CustomName":"xxxx","DT":1,"ErrorCode":0,"InverterState":"Running","PVPower":10000,"Show":1,"StatusCode":7,"UniqueID":"xxxxxx"}}},' . $kopf . '}',
+            'GetInverterRealtimeData' => '{"Body":{"Data":{"DAY_ENERGY":{"Unit":"Wh","Values":{"1":null}},"PAC":{"Unit":"W","Values":{"1":1000.5}},"TOTAL_ENERGY":{"Unit":"Wh","Values":{"1":30000000.25}},"YEAR_ENERGY":{"Unit":"Wh","Values":{"1":null}}}},' . $kopf . '}',
+            'GetStorageRealtimeData' => '{"Body":{"Data":{"0":{"Controller":{"Capacity_Maximum":10240.0,"Current_DC":0.0,"DesignedCapacity":10240.0,"Details":{"Manufacturer":"BYD","Model":"BYD Battery-Box Premium HV","Serial":"xxxxxxxx"},"Enable":1,"StateOfCharge_Relative":6.599999904632568,"Status_BatteryCell":3.0,"Temperature_Cell":24.5,"TimeStamp":1767265200,"Voltage_DC":400.70001220703125},"Modules":[]}}},' . $kopf . '}',
+        ),
     );
 }
 
-/** Ein nachgebildeter Abruf: $art ist 'hybrid' oder 'symo'. */
+/** Ein nachgebildeter Abruf: $art ist 'hybrid', 'symo' oder 'gen24'. */
 function frw_probe_holer($art, array &$protokoll)
 {
     $antw = frw_probe_antworten();
@@ -3148,6 +3161,16 @@ function frw_selbsttest()
     $pruef(isset($e2['wr'][2]['fehler']) && $e2['wr'][2]['fehler'] === 307 && $e2['wr'][2]['stoerung'] === 0, 'Symo: Fehlercode 307 ist laut Unterlage keine Stoerung');
     $pruef(frw_stoerung(7, 999) === 1 && frw_stoerung(10, 0) === 1 && frw_stoerung(3, 306) === 0, 'Stoerung: unbekannter Code 999 und Status 10 ja, 306 nein');
     $pruef(frw_status_schluessel(42) === null && frw_fehler_schluessel(999) === null, 'Unbekannte Codes bekommen keinen erfundenen Text');
+
+    $prot = array();
+    $eg = frw_dm_lesen('192.0.2.33', $c, null, 1000, frw_probe_holer('gen24', $prot), $warte);
+    $wg = array_column(frw_werte_dm(1, $eg, $c), 'wert', 'thema');
+    $pruef($eg['ok'] === 1 && count($prot) === 4 && isset($wg['dm1/wr1/e_gesamt']) && $wg['dm1/wr1/e_gesamt'] === '30000000'
+        && !isset($wg['dm1/wr1/e_tag']) && !isset($wg['dm1/wr1/e_jahr']), 'GEN24: Gesamtenergie da, Tag und Jahr (null) fehlen');
+    $pruef(isset($wg['dm1/sp0/soc']) && $wg['dm1/sp0/soc'] === '6.6' && $eg['sp'][0]['soc'] === 6.6 && !isset($wg['dm1/sp0/anzahl']),
+        'GEN24: Ladestand 6.6, leere Modulliste ist keine Anzahl 0');
+    list(, $jg) = frw_json_kurz(array('dm' => array(1 => $eg + array('werte_zeit' => 1000, 'ausfall_folge' => 0))), $c, 1010);
+    $pruef(strpos($jg, '"sp":{"0":{"soc":6.6}}') !== false, 'GEN24: JSON fuehrt Speicher 0 unter seiner Nummer, nicht als Liste');
 
     $c2 = $c;
     $c2['gruppe_speicher'] = 0;

@@ -151,7 +151,7 @@ Regelweg ist das MQTT-Gateway des LoxBerry (UDP-Eingang, Befehle `publish` und `
 | `dmN/spS/modulK/soc`, `zyklen`, `u_min`, `u_max`, `temp`, `zustand`, `zustand_roh` | je Modul | %, –, V, V, °C, –, – | `zustand*` ja, sonst nein |
 | `dmN/spS/warn_streuung`, `warn_zellen` | Schwelle erreicht (nur mit Schwelle über 0) | – | ja |
 
-`N` ist die Nummer des Datamanagers im Plugin, `I` die Nummer des Wechselrichters und `S` die des Speichers, wie der Datamanager sie meldet. Werte, die das Gerät als `null` liefert, gehen nicht hinaus und werden nie als 0 gedeutet. Bei einem Ausfall geht nur das Signal (`erreichbar`, `ausfall_folge`) hinaus. Gesendet wird bei Änderung und alle 30 Minuten vollständig.
+`N` ist die Nummer des Datamanagers im Plugin, `I` die Nummer des Wechselrichters und `S` die des Speichers, wie der Datamanager sie meldet. Werte, die das Gerät als `null` liefert, gehen nicht hinaus und werden nie als 0 gedeutet; liefert ein Speicher keine Module (GEN24 mit BYD Battery-Box), fehlen `anzahl` und alles daraus Abgeleitete, und die beiden Schwellen können nicht auslösen. Bei einem Ausfall geht nur das Signal (`erreichbar`, `ausfall_folge`) hinaus. Gesendet wird bei Änderung und alle 30 Minuten vollständig.
 
 ## HTTP-Endpunkt
 
@@ -169,7 +169,7 @@ Mit dem Haken „Kompakte Abfrage als JSON erlauben“ (ab Werk aus) liefert `?a
 
 ## Was nicht gemessen ist
 
-Gemessen ist der Nachtbetrieb einer Anlage mit Symo Hybrid 5.0-3-S und Symo 8.2-3-M (12.11.2026). Nicht gemessen sind: die Modulwerte beim Laden aus PV, bei vollem Speicher und beim Entladen; ob die Lesart des Zellzustands (Zahlenwert 53 als Byte 0x35) beim Entladen stimmt; `P_Akku` bei vollem, ruhendem Speicher; der Fehlercode über einen ganzen Tag; Antwortzeiten bei voller Last tagsüber. Eine Schwelle im Plugin ist eine Einstellung, keine Herstellerangabe.
+Gemessen ist der Nachtbetrieb einer Anlage mit Symo Hybrid 5.0-3-S und Symo 8.2-3-M (12.11.2026), dazu die Bauform der vier Antworten an zwei GEN24, einer davon mit BYD Battery-Box Premium HV (31.12.2026, tagsüber, Status 7). Nicht gemessen sind: die Modulwerte beim Laden aus PV, bei vollem Speicher und beim Entladen; ob die Lesart des Zellzustands (Zahlenwert 53 als Byte 0x35) beim Entladen stimmt; `P_Akku` bei vollem, ruhendem Speicher; der Fehlercode über einen ganzen Tag; Antwortzeiten bei voller Last tagsüber. Eine Schwelle im Plugin ist eine Einstellung, keine Herstellerangabe.
 
 ## Lizenz
 
